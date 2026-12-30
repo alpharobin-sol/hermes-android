@@ -1,0 +1,46 @@
+# Copies the Android releases from alpharobin-sol/Hermes and checks each file against the original.
+# Safe to run again: it only adds what is missing. Needs Hermes to be public. Remove it once the move is done.
+name: Copy releases
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [.github/workflows/copy-releases.yml]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: copy-releases
+
+jobs:
+  copy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ github.token }}
+      FROM: alpharobin-sol/Hermes
+      TO: ${{ github.repository }}
+    steps:
+      - name: Copy and check
+        run: |
+          set -euo pipefail
+          for tag in hermes-android-v1.0.0 hermes-android-v1.0.2 hermes-android-updates-1.0.3; do
+            echo "== $tag"
+            mkdir -p "from/$tag" "to/$tag"
+            gh release download "$tag" -R "$FROM" -D "from/$tag"
+            if ! gh release view "$tag" -R "$TO" >/dev/null 2>&1; then
+              gh release view "$tag" -R "$FROM" --json body --jq .body | sed "s#$FROM/releases#$TO/releases#g" > notes.md
+              name=$(gh release view "$tag" -R "$FROM" --json name --jq .name)
+              pre=""; case "$tag" in *-updates-*) pre="--prerelease" ;; esac
+              gh release create "$tag" -R "$TO" --target main --title "$name" --notes-file notes.md $pre
+            fi
+            gh release view "$tag" -R "$TO" --json assets --jq '.assets[].name' > held.txt
+            for f in "from/$tag"/*; do
+              grep -qxF "$(basename "$f")" held.txt || gh release upload "$tag" "$f" -R "$TO"
+            done
+            gh release download "$tag" -R "$TO" -D "to/$tag"
+            diff -r "from/$tag" "to/$tag"
+            echo "$tag: $(ls "to/$tag" | wc -l) files match"
+          done
