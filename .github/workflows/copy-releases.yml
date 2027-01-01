@@ -1,5 +1,5 @@
 # Copies the Android releases from alpharobin-sol/Hermes and checks each file against the original.
-# Safe to run again: it only adds what is missing. Needs Hermes to be public. Remove it once the move is done.
+# Safe to run again: it only adds what is missing. Needs Hermes to be public. Run again on 1 Jan 2027 for the update files published that day.
 name: Copy releases
 
 on:
